@@ -13,7 +13,8 @@ from pymodbus.server import StartAsyncTcpServer # Modbus TCP를 여는 함수
 # 예) 온도 78.5 -> 785 읽을 때 10으로 나눔
 
 store = ModbusSlaveContext(
-    hr=ModbusSequentialDataBlock(0, [0]*10)
+    hr=ModbusSequentialDataBlock(0, [0]*10),
+    ir=ModbusSequentialDataBlock(0, [0]*10)
 )
 
 context = ModbusServerContext(slaves=store, single=True) # ModbusServerContext = 여러 PLC를 관리하는 컨테이너, single=True 일 때는 PLC가 1대
@@ -29,12 +30,17 @@ async def generate_sensor_data():
         # 만약 PLC 여러 대라면
         # context[1] → 1번 PLC
         # context[2] → 2번 PLC
-        registers = context[0].store['h'] # Holding Register 메모리 블록만 꺼내오기
+        holding_registers = context[0].store['h'] # Holding Register 메모리 블록만 꺼내오기
+        input_registers = context[0].store['i']
 
-        registers.setValues(1, [int(temperature * 10)])
-        registers.setValues(2, [int(pressure * 10)])
+        input_registers.setValues(1, [int(temperature * 10)])
+        input_registers.setValues(2, [int(pressure * 10)])
 
-        print(f"[PLC] 온도: {temperature}°C | 압력: {pressure}bar")
+        speed = holding_registers.getValues(3, 1)[0] / 10
+        motor = context[0].store['c'].getValues(1, 1)[0]
+
+        print(f"[PLC] 온도: {temperature}°C | 압력: {pressure}bar | " 
+            f" 속도: {speed}rpm | 모터: {'on' if motor else 'off'}")
         await asyncio.sleep(1)
         
 async def main():
